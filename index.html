@@ -1,0 +1,207 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <title>3D Elektrik Alan - Pozitif Yük</title>
+
+  <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+  <style>
+    .a-enter-vr {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    canvas {
+      touch-action: none;
+    }
+  </style>
+</head>
+
+<body>
+
+<a-scene
+  embedded
+  arjs="sourceType: webcam; debugUIEnabled: false;"
+  vr-mode-ui="enabled: false">
+
+  <a-marker preset="hiro">
+
+    <a-entity id="physics-model" position="0 0.4 0">
+
+      <!-- Pozitif yüklü küre -->
+      <a-sphere
+        radius="0.08"
+        color="#FF0000"
+        material="roughness: 0.1; metalness: 0.5">
+      </a-sphere>
+
+      <!-- Pozitif yük işareti -->
+      <a-text
+        value="+"
+        position="0 0.20 0"
+        rotation="-90 0 0"
+        align="center"
+        color="#FFFFFF"
+        width="2"
+        scale="3 3 3"
+        side="double">
+      </a-text>
+
+      <!-- Elektrik alan çizgileri -->
+      <a-entity id="field-lines"></a-entity>
+
+    </a-entity>
+
+  </a-marker>
+
+  <a-entity camera></a-entity>
+
+</a-scene>
+
+<script>
+window.onload = () => {
+
+  const container = document.querySelector('#field-lines');
+  const model = document.querySelector('#physics-model');
+  const scene = document.querySelector('a-scene');
+
+  const numVectors = 32;
+  const fieldLength = 3;
+
+  // Orta koyulukta mavi
+  const fieldColor = '#3366CC';
+
+  // Elektrik alan çizgileri
+  for (let i = 0; i < numVectors; i++) {
+
+    // Fibonacci küresi
+    let y = 1 - (i / (numVectors - 1)) * 2;
+    let rAtY = Math.sqrt(1 - y * y);
+
+    let goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    let theta = goldenAngle * i;
+
+    let x = Math.cos(theta) * rAtY;
+    let z = Math.sin(theta) * rAtY;
+
+    let dir = new THREE.Vector3(x, y, z).normalize();
+
+    // Elektrik alan çizgisi ve tek yön oku
+    let vectorGroup = document.createElement('a-entity');
+
+    // Tek ok: çizgi ve ok ucu birlikte oluşturulur
+    let arrow = new THREE.ArrowHelper(
+      dir,
+      new THREE.Vector3(0, 0, 0),
+      fieldLength,
+      new THREE.Color(fieldColor),
+      0.18,  // Ok ucu uzunluğu
+      0.09   // Ok ucu genişliği
+    );
+
+    vectorGroup.object3D.add(arrow);
+
+    container.appendChild(vectorGroup);
+  }
+
+  // TELEFONDA İKİ PARMAKLA ZOOM
+  scene.addEventListener('loaded', () => {
+
+    const canvas = scene.canvas;
+
+    let initialDistance = 0;
+    let initialScale = 1;
+
+    const minScale = 0.5;
+    const maxScale = 4;
+
+    // İki parmak arasındaki mesafeyi hesapla
+    function getDistance(touch1, touch2) {
+
+      const dx = touch1.clientX - touch2.clientX;
+      const dy = touch1.clientY - touch2.clientY;
+
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    // Yakınlaştırma başlangıcı
+    canvas.addEventListener('touchstart', (event) => {
+
+      if (event.touches.length === 2) {
+
+        event.preventDefault();
+
+        initialDistance = getDistance(
+          event.touches[0],
+          event.touches[1]
+        );
+
+        initialScale = model.object3D.scale.x;
+      }
+
+    }, { passive: false });
+
+    // Zoom hareketi
+    canvas.addEventListener('touchmove', (event) => {
+
+      if (event.touches.length === 2) {
+
+        event.preventDefault();
+
+        const currentDistance = getDistance(
+          event.touches[0],
+          event.touches[1]
+        );
+
+        if (initialDistance > 0) {
+
+          let scaleFactor = currentDistance / initialDistance;
+
+          let newScale = initialScale * scaleFactor;
+
+          // Zoom sınırları
+          newScale = Math.max(
+            minScale,
+            Math.min(maxScale, newScale)
+          );
+
+          model.object3D.scale.set(
+            newScale,
+            newScale,
+            newScale
+          );
+        }
+      }
+
+    }, { passive: false });
+
+    // Parmaklar ekrandan kalkınca zoom sıfırlanır
+    canvas.addEventListener('touchend', () => {
+
+      initialDistance = 0;
+
+    });
+
+    canvas.addEventListener('touchcancel', () => {
+
+      initialDistance = 0;
+
+    });
+
+  });
+
+};
+</script>
+
+</body>
+</html>
